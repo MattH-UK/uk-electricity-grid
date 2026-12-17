@@ -1,0 +1,13 @@
+{
+  "domain": "uk_electricity_grid",
+  "name": "UK Electricity Grid",
+  "codeowners": [
+    "@MattH-UK"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/MattH-UK/uk-electricity-grid",
+  "issue_tracker": "https://github.com/MattH-UK/uk-electricity-grid/issues",
+  "iot_class": "cloud_polling",
+  "requirements": [],
+  "version": "0.1.0"
+}
