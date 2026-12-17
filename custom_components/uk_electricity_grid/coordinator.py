@@ -105,8 +105,19 @@ class UkElectricityGridCoordinator(DataUpdateCoordinator[dict]):
                 for label, fuel_code in FUEL_TYPES.items()
             }
 
-            demand_rows = results["demand"]
-            demand = float(demand_rows[-1]["demand"]) if demand_rows else None
+            demand_response = results["demand"]
+            # The summary endpoint may return either a bare list or a
+            # metadata wrapper containing the rows under "data".
+            demand_rows = (
+                demand_response.get("data", [])
+                if isinstance(demand_response, dict)
+                else demand_response
+            )
+            demand = (
+                float(demand_rows[-1]["demand"])
+                if demand_rows and demand_rows[-1].get("demand") is not None
+                else None
+            )
 
             price_rows = results["price"].get("data", [])
             latest_price = price_rows[-1] if price_rows else {}
