@@ -1,44 +1,99 @@
-# UK Electricity Grid for Home Assistant
+# UK Electricity Grid
 
-A live Great Britain electricity-grid integration and dashboard for Home Assistant, using public data from NESO and Elexon.
+A Home Assistant custom integration that brings live Great Britain electricity-grid data into Home Assistant using public data from NESO and Elexon.
 
-## Project status
+It provides sensors for electricity generation, demand, carbon intensity, wholesale market prices and interconnector flows, plus diagnostic entities that show whether each data source is updating successfully.
 
-Early development — not yet ready for general installation. The custom integration scaffold is in place, but it still requires API validation, Home Assistant testing, documentation and a clean-install test before a first release.
+## Features
 
-The original working Home Assistant package remains in `packages/national_grid.yaml` as a development reference. It is not required by the custom integration.
-
-## Data displayed
-
-- Electricity generation mix by fuel
-- Current generation output by fuel
-- National electricity demand (MW and GW)
-- Carbon intensity, actual/forecast values and rating
-- APX wholesale market index price
-- Renewable generation share
-- Imports, exports and net interconnector flows
-- Individual interconnector flows
-- Source-data timestamps
+- **Generation mix** — percentage share by fuel, including gas, wind, solar, nuclear, biomass, hydro, imports, coal and other.
+- **Generation output** — current output in MW by fuel type.
+- **National demand** — electricity demand in MW and GW.
+- **Total generation** — calculated total generation in MW and GW from the Elexon fuel-output readings.
+- **Carbon intensity** — forecast and actual carbon intensity in gCO2/kWh, with the NESO rating and update time.
+- **Renewable generation** — combined percentage for wind, solar, hydro and biomass.
+- **Wholesale price** — APX Market Index price in £/MWh and its period timestamp.
+- **Interconnectors** — individual flows, total imports, total exports and net flow in MW.
+- **Data diagnostics** — source status, last successful update and freshness for each of the six data feeds.
 
 ## Data sources
 
-- [NESO Carbon Intensity API](https://api.carbonintensity.org.uk/)
-- [Elexon BMRS API](https://data.elexon.co.uk/bmrs/api/v1)
+The integration retrieves data from these public APIs:
 
-Wholesale price is the APX Market Index (£/MWh), not a household electricity tariff. Interconnector flow values use positive for imports into Great Britain and negative for exports.
+- [NESO Carbon Intensity API](https://api.carbonintensity.org.uk/) — carbon intensity and generation mix.
+- [Elexon BMRS API](https://data.elexon.co.uk/bmrs/api/v1) — generation output, national demand, APX Market Index prices and interconnector flows.
 
-## Development
+No API key or account credentials are required.
 
-The custom integration is located in `custom_components/uk_electricity_grid/`. It uses a Home Assistant data update coordinator and polls the public data sources every five minutes.
+**Important notes**
 
-The current implementation is a development scaffold. Do not install it on a production Home Assistant system yet.
-
-The original package in `packages/national_grid.yaml` is retained for reference while the integration is validated. Do not run both implementations together after migration, as that would create duplicate data requests and separate sets of entities.
+- The wholesale price sensor reports the APX Market Index in **£/MWh**. It is a wholesale market indicator, not a household electricity tariff or the price paid under a domestic energy contract.
+- Interconnector flow values use positive values for imports into Great Britain and negative values for exports.
+- Data availability and publication times are controlled by NESO and Elexon. Some feeds may update at different times.
 
 ## Installation
 
-No supported installation or HACS release is available yet. Installation instructions will be added after testing and release preparation.
+### HACS (recommended)
 
-## Credits and licensing
+1. Open **HACS** in Home Assistant.
+2. Open the three-dot menu and select **Custom repositories**.
+3. Add `MattH-UK/uk-electricity-grid` as a repository with the category **Integration**.
+4. Select **Add**.
+5. Find **UK Electricity Grid** in HACS and download it.
+6. Restart Home Assistant.
+7. Go to **Settings → Devices & services → Add integration**.
+8. Search for **UK Electricity Grid** and add it.
 
-This project is independently developed. It uses publicly accessible NESO and Elexon data APIs. It is not affiliated with or endorsed by NESO, Elexon, or the operators of the data services.
+The integration does not require any configuration options or API credentials. It supports one config entry.
+
+### Manual installation
+
+1. Download this repository.
+2. Copy the `custom_components/uk_electricity_grid` directory into the `custom_components` directory in your Home Assistant configuration.
+3. Check that the resulting path is `custom_components/uk_electricity_grid/manifest.json`.
+4. Restart Home Assistant.
+5. Go to **Settings → Devices & services → Add integration**.
+6. Search for **UK Electricity Grid** and add it.
+
+## Updating
+
+When an update is available, update the integration through HACS and restart Home Assistant when prompted.
+
+## Update interval and reliability
+
+The integration polls its data sources every **5 minutes**.
+
+The six data feeds are requested independently. If one feed fails, the integration logs the problem and retains that feed's last successful readings while allowing the other feeds to update. The integration only reports an overall update failure when all six sources are unavailable.
+
+Diagnostic entities are provided for each source:
+
+| Data feed | Status entity | Freshness entity |
+|---|---|---|
+| Carbon intensity | `sensor.carbon_intensity_source_status` | `sensor.carbon_intensity_data_freshness` |
+| Generation mix | `sensor.generation_mix_source_status` | `sensor.generation_mix_data_freshness` |
+| Fuel output | `sensor.fuel_output_source_status` | `sensor.fuel_output_data_freshness` |
+| National demand | `sensor.national_demand_source_status` | `sensor.national_demand_data_freshness` |
+| Wholesale price | `sensor.wholesale_price_source_status` | `sensor.wholesale_price_data_freshness` |
+| Interconnectors | `sensor.interconnector_source_status` | `sensor.interconnector_data_freshness` |
+
+Each source also has a **Last Successful Update** timestamp entity. Freshness is reported as:
+
+- `fresh` — the source has updated successfully within the last 15 minutes.
+- `stale` — the last successful update was more than 15 minutes ago.
+- `unknown` — no successful update timestamp is available yet.
+
+## Dashboard use
+
+All entities are available to use in Home Assistant dashboards and automations. The integration does not install or modify dashboard views automatically.
+
+Entity IDs are generated by Home Assistant and may differ if an entity has previously been renamed. Check **Settings → Devices & services → Entities** for the entity IDs in your installation.
+
+## Project status
+
+This integration has been installed and tested in a live Home Assistant environment, including a migration from an earlier YAML-package implementation. The six data sources were confirmed reporting fresh data after the old package was disabled and Home Assistant restarted.
+
+It is an independently maintained project. Compatibility and data availability may be affected by future Home Assistant, NESO or Elexon API changes. Please report issues through the [GitHub issue tracker](https://github.com/MattH-UK/uk-electricity-grid/issues).
+
+## Credits and disclaimer
+
+This project is independently developed and is not affiliated with, endorsed by, or officially supported by NESO or Elexon. It uses their publicly accessible data services. Data is provided as-is and may be delayed, revised or temporarily unavailable.
