@@ -121,11 +121,13 @@ class UkElectricityGridCoordinator(DataUpdateCoordinator[dict]):
             "interconnector_flows": previous.get("interconnector_flows", {}),
             "interconnector_updated": previous.get("interconnector_updated"),
             "source_status": previous.get("source_status", {}),
+            "source_last_success": previous.get("source_last_success", {}),
             "imports": previous.get("imports", 0),
             "exports": previous.get("exports", 0),
             "net_flow": previous.get("net_flow", 0),
         }
         source_status = dict(data["source_status"])
+        source_last_success = dict(data["source_last_success"])
 
         def failed(source: str, error: Exception) -> None:
             """Record a provider failure without discarding its last good values."""
@@ -133,8 +135,9 @@ class UkElectricityGridCoordinator(DataUpdateCoordinator[dict]):
             _LOGGER.warning("UK Electricity Grid %s update failed: %s", source, error)
 
         def succeeded(source: str) -> None:
-            """Record a successful provider update."""
+            """Record a successful provider update and its timestamp."""
             source_status[source] = "online"
+            source_last_success[source] = now.isoformat()
 
         # NESO carbon intensity
         response = results["carbon"]
@@ -255,6 +258,7 @@ class UkElectricityGridCoordinator(DataUpdateCoordinator[dict]):
                 failed("interconnectors", err)
 
         data["source_status"] = source_status
+        data["source_last_success"] = source_last_success
 
         if not any(status == "online" for status in source_status.values()):
             raise UpdateFailed("All UK Electricity Grid data sources are unavailable")
