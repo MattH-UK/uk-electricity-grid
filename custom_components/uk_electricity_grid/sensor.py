@@ -1,6 +1,7 @@
 """Sensor platform for UK Electricity Grid."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Callable, Any
 
 from homeassistant.components.sensor import (
@@ -34,7 +35,58 @@ def _timestamp(data: dict[str, Any], key: str):
     return dt_util.parse_datetime(value) if isinstance(value, str) else None
 
 
+def _freshness(data: dict[str, Any], source: str) -> str:
+    """Return whether a source has succeeded within the last 15 minutes."""
+    value = data.get("source_last_success", {}).get(source)
+    timestamp = dt_util.parse_datetime(value) if isinstance(value, str) else None
+    if timestamp is None:
+        return "unknown"
+    return "fresh" if dt_util.utcnow() - timestamp <= timedelta(minutes=15) else "stale"
+
+
 SENSORS: list[GridSensorDescription] = [
+    GridSensorDescription(
+        key="freshness_carbon_intensity",
+        name="Carbon Intensity Data Freshness",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:clock-check-outline",
+        value_fn=lambda d: _freshness(d, "carbon_intensity"),
+    ),
+    GridSensorDescription(
+        key="freshness_generation_mix",
+        name="Generation Mix Data Freshness",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:clock-check-outline",
+        value_fn=lambda d: _freshness(d, "generation_mix"),
+    ),
+    GridSensorDescription(
+        key="freshness_fuel_output",
+        name="Fuel Output Data Freshness",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:clock-check-outline",
+        value_fn=lambda d: _freshness(d, "fuel_output"),
+    ),
+    GridSensorDescription(
+        key="freshness_demand",
+        name="National Demand Data Freshness",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:clock-check-outline",
+        value_fn=lambda d: _freshness(d, "demand"),
+    ),
+    GridSensorDescription(
+        key="freshness_wholesale_price",
+        name="Wholesale Price Data Freshness",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:clock-check-outline",
+        value_fn=lambda d: _freshness(d, "wholesale_price"),
+    ),
+    GridSensorDescription(
+        key="freshness_interconnectors",
+        name="Interconnector Data Freshness",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:clock-check-outline",
+        value_fn=lambda d: _freshness(d, "interconnectors"),
+    ),
     GridSensorDescription(
         key="status_carbon_intensity",
         name="Carbon Intensity Source Status",
