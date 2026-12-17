@@ -1,0 +1,577 @@
+
+sensor:
+  # ===============================================
+  # CARBON INTENSITY - NESO
+  # ===============================================
+  - platform: rest
+    name: National Grid Carbon Intensity
+    unique_id: national_grid_carbon_intensity
+    resource: https://api.carbonintensity.org.uk/intensity
+    method: GET
+    headers:
+      Accept: application/json
+    scan_interval: 300
+    value_template: >
+      {{ value_json.data[0].intensity.forecast }}
+    json_attributes_path: "$.data[0].intensity"
+    json_attributes:
+      - forecast
+      - actual
+      - index
+
+  # ===============================================
+  # CARBON INTENSITY SOURCE TIMESTAMP - NESO
+  # Separate sensor preserves the existing carbon attributes.
+  # ===============================================
+  - platform: rest
+    name: National Grid Carbon Intensity Timestamp
+    unique_id: national_grid_carbon_intensity_timestamp
+    resource: https://api.carbonintensity.org.uk/intensity
+    method: GET
+    headers:
+      Accept: application/json
+    scan_interval: 300
+    value_template: >
+      {{ value_json.data[0].from }}
+    device_class: timestamp
+
+  # ===============================================
+  # GENERATION MIX - NESO
+  # ===============================================
+  - platform: rest
+    name: National Grid Generation Mix Raw
+    unique_id: national_grid_generation_mix_raw
+    resource: https://api.carbonintensity.org.uk/generation
+    method: GET
+    headers:
+      Accept: application/json
+    scan_interval: 300
+    value_template: >
+      {{ value_json.data.generationmix | length }}
+    json_attributes_path: "$.data"
+    json_attributes:
+      - from
+      - to
+      - generationmix
+
+  # ===============================================
+  # NATIONAL DEMAND - ELEXON
+  # ===============================================
+  - platform: rest
+    name: National Grid Demand Raw
+    unique_id: national_grid_demand_raw
+    resource: https://data.elexon.co.uk/bmrs/api/v1/demand/outturn/summary
+    method: GET
+    headers:
+      Accept: application/json
+    scan_interval: 300
+    value_template: >
+      {% if value_json is sequence and value_json | length > 0 %}
+        {{ value_json[-1].demand }}
+      {% else %}
+        unknown
+      {% endif %}
+
+  # ===============================================
+  # WHOLESALE ELECTRICITY PRICE - ELEXON
+  # ===============================================
+  - platform: rest
+    name: National Grid Wholesale Price
+    unique_id: national_grid_wholesale_price
+    resource_template: >
+      https://data.elexon.co.uk/bmrs/api/v1/balancing/pricing/market-index?from={{ (utcnow() - timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M:%SZ') }}&to={{ utcnow().strftime('%Y-%m-%dT%H:%M:%SZ') }}&dataProviders=APXMIDP&format=json
+    method: GET
+    headers:
+      Accept: application/json
+    scan_interval: 300
+    value_template: >
+      {% if value_json.data is defined and value_json.data | length > 0 %}
+        {{ value_json.data[-1].price }}
+      {% else %}
+        unknown
+      {% endif %}
+    json_attributes_path: "$.data[-1]"
+    json_attributes:
+      - startTime
+      - dataProvider
+      - settlementDate
+      - settlementPeriod
+      - volume
+    unit_of_measurement: "£/MWh"
+
+  # ===============================================
+  # WHOLESALE PRICE TIMESTAMP - ELEXON
+  # Separate sensor; leaves the price sensor untouched.
+  # ===============================================
+  - platform: rest
+    name: National Grid Wholesale Price Timestamp
+    unique_id: national_grid_wholesale_price_timestamp
+    resource_template: >
+      https://data.elexon.co.uk/bmrs/api/v1/balancing/pricing/market-index?from={{ (utcnow() - timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M:%SZ') }}&to={{ utcnow().strftime('%Y-%m-%dT%H:%M:%SZ') }}&dataProviders=APXMIDP&format=json
+    method: GET
+    headers:
+      Accept: application/json
+    scan_interval: 300
+    value_template: >
+      {% if value_json.data is defined and value_json.data | length > 0 %}
+        {{ value_json.data[-1].startTime }}
+      {% else %}
+        {{ none }}
+      {% endif %}
+    device_class: timestamp
+
+  # ===============================================
+  # INTERCONNECTOR FLOWS - ELEXON RAW DATA
+  # ===============================================
+  - platform: rest
+    name: National Grid Interconnector Raw
+    unique_id: national_grid_interconnector_raw
+    resource_template: >
+      https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/interconnectors?publishDateTimeFrom={{ (utcnow() - timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M:%SZ') }}&publishDateTimeTo={{ utcnow().strftime('%Y-%m-%dT%H:%M:%SZ') }}&format=json
+    method: GET
+    headers:
+      Accept: application/json
+    scan_interval: 300
+    value_template: >
+      {{ value_json.data | length if value_json.data is defined else 0 }}
+    json_attributes:
+      - data
+      - metadata
+
+
+rest:
+  # One request supplies all Elexon fuel types. Each sensor extracts its
+  # currentUsage value from that shared response.
+  - resource: https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/current?format=json
+    method: GET
+    headers:
+      Accept: application/json
+    scan_interval: 300
+    sensor:
+      - name: National Grid Elexon CCGT
+        unique_id: national_grid_elexon_ccgt
+        value_template: >
+          {{ (value_json | selectattr('fuelType', 'eq', 'CCGT') | map(attribute='currentUsage') | first | default(0)) | int(0) }}
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+      - name: National Grid Elexon OCGT
+        unique_id: national_grid_elexon_ocgt
+        value_template: >
+          {{ (value_json | selectattr('fuelType', 'eq', 'OCGT') | map(attribute='currentUsage') | first | default(0)) | int(0) }}
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+      - name: National Grid Elexon Wind
+        unique_id: national_grid_elexon_wind
+        value_template: >
+          {{ (value_json | selectattr('fuelType', 'eq', 'WIND') | map(attribute='currentUsage') | first | default(0)) | int(0) }}
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+      - name: National Grid Elexon Nuclear
+        unique_id: national_grid_elexon_nuclear
+        value_template: >
+          {{ (value_json | selectattr('fuelType', 'eq', 'NUCLEAR') | map(attribute='currentUsage') | first | default(0)) | int(0) }}
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+      - name: National Grid Elexon Biomass
+        unique_id: national_grid_elexon_biomass
+        value_template: >
+          {{ (value_json | selectattr('fuelType', 'eq', 'BIOMASS') | map(attribute='currentUsage') | first | default(0)) | int(0) }}
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+      - name: National Grid Elexon Coal
+        unique_id: national_grid_elexon_coal
+        value_template: >
+          {{ (value_json | selectattr('fuelType', 'eq', 'COAL') | map(attribute='currentUsage') | first | default(0)) | int(0) }}
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+      - name: National Grid Elexon Hydro
+        unique_id: national_grid_elexon_hydro
+        value_template: >
+          {{ (value_json | selectattr('fuelType', 'eq', 'NPSHYD') | map(attribute='currentUsage') | first | default(0)) | int(0) }}
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+      - name: National Grid Elexon Pumped Storage
+        unique_id: national_grid_elexon_pumped_storage
+        value_template: >
+          {{ (value_json | selectattr('fuelType', 'eq', 'PS') | map(attribute='currentUsage') | first | default(0)) | int(0) }}
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+      - name: National Grid Elexon Oil
+        unique_id: national_grid_elexon_oil
+        value_template: >
+          {{ (value_json | selectattr('fuelType', 'eq', 'OIL') | map(attribute='currentUsage') | first | default(0)) | int(0) }}
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+      - name: National Grid Elexon Other
+        unique_id: national_grid_elexon_other
+        value_template: >
+          {{ (value_json | selectattr('fuelType', 'eq', 'OTHER') | map(attribute='currentUsage') | first | default(0)) | int(0) }}
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+
+template:
+  - sensor:
+      # ===============================================
+      # NESO GENERATION MIX PERCENTAGES
+      # ===============================================
+      - name: National Grid Gas
+        unique_id: national_grid_gas
+        unit_of_measurement: "%"
+        state: >
+          {% set mix = state_attr('sensor.national_grid_generation_mix_raw', 'generationmix') or [] %}
+          {{ (mix | selectattr('fuel', 'eq', 'gas') | map(attribute='perc') | first | default(0)) | float(0) | round(1) }}
+
+      - name: National Grid Wind
+        unique_id: national_grid_wind
+        unit_of_measurement: "%"
+        state: >
+          {% set mix = state_attr('sensor.national_grid_generation_mix_raw', 'generationmix') or [] %}
+          {{ (mix | selectattr('fuel', 'eq', 'wind') | map(attribute='perc') | first | default(0)) | float(0) | round(1) }}
+
+      - name: National Grid Solar
+        unique_id: national_grid_solar
+        unit_of_measurement: "%"
+        state: >
+          {% set mix = state_attr('sensor.national_grid_generation_mix_raw', 'generationmix') or [] %}
+          {{ (mix | selectattr('fuel', 'eq', 'solar') | map(attribute='perc') | first | default(0)) | float(0) | round(1) }}
+
+      - name: National Grid Nuclear
+        unique_id: national_grid_nuclear
+        unit_of_measurement: "%"
+        state: >
+          {% set mix = state_attr('sensor.national_grid_generation_mix_raw', 'generationmix') or [] %}
+          {{ (mix | selectattr('fuel', 'eq', 'nuclear') | map(attribute='perc') | first | default(0)) | float(0) | round(1) }}
+
+      - name: National Grid Biomass
+        unique_id: national_grid_biomass
+        unit_of_measurement: "%"
+        state: >
+          {% set mix = state_attr('sensor.national_grid_generation_mix_raw', 'generationmix') or [] %}
+          {{ (mix | selectattr('fuel', 'eq', 'biomass') | map(attribute='perc') | first | default(0)) | float(0) | round(1) }}
+
+      - name: National Grid Hydro
+        unique_id: national_grid_hydro
+        unit_of_measurement: "%"
+        state: >
+          {% set mix = state_attr('sensor.national_grid_generation_mix_raw', 'generationmix') or [] %}
+          {{ (mix | selectattr('fuel', 'eq', 'hydro') | map(attribute='perc') | first | default(0)) | float(0) | round(1) }}
+
+      # ===============================================
+      # RENEWABLE GENERATION PERCENTAGE
+      # Wind + solar + hydro + biomass from the NESO generation mix
+      # ===============================================
+      - name: National Grid Renewable Generation
+        unique_id: national_grid_renewable_generation
+        icon: mdi:leaf
+        unit_of_measurement: "%"
+        state_class: measurement
+        state: >
+          {{
+            (
+              states('sensor.national_grid_wind') | float(0) +
+              states('sensor.national_grid_solar') | float(0) +
+              states('sensor.national_grid_hydro') | float(0) +
+              states('sensor.national_grid_biomass') | float(0)
+            ) | round(1)
+          }}
+
+      - name: National Grid Imports
+        unique_id: national_grid_imports
+        unit_of_measurement: "%"
+        state: >
+          {% set mix = state_attr('sensor.national_grid_generation_mix_raw', 'generationmix') or [] %}
+          {{ (mix | selectattr('fuel', 'eq', 'imports') | map(attribute='perc') | first | default(0)) | float(0) | round(1) }}
+
+      - name: National Grid Coal
+        unique_id: national_grid_coal
+        unit_of_measurement: "%"
+        state: >
+          {% set mix = state_attr('sensor.national_grid_generation_mix_raw', 'generationmix') or [] %}
+          {{ (mix | selectattr('fuel', 'eq', 'coal') | map(attribute='perc') | first | default(0)) | float(0) | round(1) }}
+
+      - name: National Grid Other
+        unique_id: national_grid_other
+        unit_of_measurement: "%"
+        state: >
+          {% set mix = state_attr('sensor.national_grid_generation_mix_raw', 'generationmix') or [] %}
+          {{ (mix | selectattr('fuel', 'eq', 'other') | map(attribute='perc') | first | default(0)) | float(0) | round(1) }}
+
+      # ===============================================
+      # SOURCE DATA FRESHNESS
+      # These timestamps describe the source data period/publication,
+      # not merely when Home Assistant refreshed the REST sensor.
+      # ===============================================
+
+      - name: National Grid Generation Mix Updated
+        unique_id: national_grid_generation_mix_updated
+        device_class: timestamp
+        state: >
+          {{ state_attr('sensor.national_grid_generation_mix_raw', 'to') }}
+
+      - name: National Grid Carbon Intensity Updated
+        unique_id: national_grid_carbon_intensity_updated
+        device_class: timestamp
+        state: >
+          {{ states('sensor.national_grid_carbon_intensity_timestamp') }}
+
+      - name: National Grid Wholesale Price Period
+        unique_id: national_grid_wholesale_price_period
+        device_class: timestamp
+        state: >
+          {{ states('sensor.national_grid_wholesale_price_timestamp') }}
+
+      - name: National Grid Interconnector Data Published
+        unique_id: national_grid_interconnector_data_published
+        device_class: timestamp
+        state: >
+          {% set rows = state_attr('sensor.national_grid_interconnector_raw', 'data') or [] %}
+          {% set published = rows | map(attribute='publishTime') | list | sort %}
+          {{ published[-1] if published else none }}
+
+      # ===============================================
+      # TOTAL GENERATION
+      # ===============================================
+      - name: National Grid Total Generation
+        unique_id: national_grid_total_generation
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set entities = [
+            'sensor.national_grid_elexon_ccgt',
+            'sensor.national_grid_elexon_ocgt',
+            'sensor.national_grid_elexon_wind',
+            'sensor.national_grid_elexon_nuclear',
+            'sensor.national_grid_elexon_biomass',
+            'sensor.national_grid_elexon_coal',
+            'sensor.national_grid_elexon_hydro',
+            'sensor.national_grid_elexon_pumped_storage',
+            'sensor.national_grid_elexon_oil',
+            'sensor.national_grid_elexon_other'
+          ] %}
+          {{ expand(entities) | map(attribute='state') | map('float', 0) | sum | round(0) }}
+
+      - name: National Grid Total Generation GW
+        unique_id: national_grid_total_generation_gw
+        unit_of_measurement: "GW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {{ (states('sensor.national_grid_total_generation') | float(0) / 1000) | round(2) }}
+
+      # ===============================================
+      # NATIONAL DEMAND
+      # ===============================================
+      - name: National Grid Demand
+        unique_id: national_grid_demand
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {{ states('sensor.national_grid_demand_raw') | float(0) | round(0) }}
+
+      - name: National Grid Demand GW
+        unique_id: national_grid_demand_gw
+        unit_of_measurement: "GW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {{ (states('sensor.national_grid_demand_raw') | float(0) / 1000) | round(2) }}
+
+      # ===============================================
+      # INTERCONNECTOR INDIVIDUAL FLOWS
+      # Positive = into GB; negative = out of GB
+      # ===============================================
+
+      - name: National Grid Eleclink
+        unique_id: national_grid_eleclink
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set rows = state_attr('sensor.national_grid_interconnector_raw', 'data') or [] %}
+          {% set matches = rows | selectattr('interconnectorName', 'eq', 'Eleclink (INTELEC)') | sort(attribute='startTime') | list %}
+          {{ matches[-1].generation | float(0) | round(0) if matches else 'unknown' }}
+
+      - name: National Grid Ireland East West
+        unique_id: national_grid_ireland_east_west
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set rows = state_attr('sensor.national_grid_interconnector_raw', 'data') or [] %}
+          {% set matches = rows | selectattr('interconnectorName', 'eq', 'Ireland(East-West)') | sort(attribute='startTime') | list %}
+          {{ matches[-1].generation | float(0) | round(0) if matches else 'unknown' }}
+
+      - name: National Grid France IFA
+        unique_id: national_grid_france_ifa
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set rows = state_attr('sensor.national_grid_interconnector_raw', 'data') or [] %}
+          {% set matches = rows | selectattr('interconnectorName', 'eq', 'France(IFA)') | sort(attribute='startTime') | list %}
+          {{ matches[-1].generation | float(0) | round(0) if matches else 'unknown' }}
+
+      - name: National Grid Ireland Greenlink
+        unique_id: national_grid_ireland_greenlink
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set rows = state_attr('sensor.national_grid_interconnector_raw', 'data') or [] %}
+          {% set matches = rows | selectattr('interconnectorName', 'eq', 'Ireland (Greenlink)') | sort(attribute='startTime') | list %}
+          {{ matches[-1].generation | float(0) | round(0) if matches else 'unknown' }}
+
+      - name: National Grid France IFA2
+        unique_id: national_grid_france_ifa2
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set rows = state_attr('sensor.national_grid_interconnector_raw', 'data') or [] %}
+          {% set matches = rows | selectattr('interconnectorName', 'eq', 'IFA2 (INTIFA2)') | sort(attribute='startTime') | list %}
+          {{ matches[-1].generation | float(0) | round(0) if matches else 'unknown' }}
+
+      - name: National Grid Northern Ireland Moyle
+        unique_id: national_grid_northern_ireland_moyle
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set rows = state_attr('sensor.national_grid_interconnector_raw', 'data') or [] %}
+          {% set matches = rows | selectattr('interconnectorName', 'eq', 'Northern Ireland(Moyle)') | sort(attribute='startTime') | list %}
+          {{ matches[-1].generation | float(0) | round(0) if matches else 'unknown' }}
+
+      - name: National Grid Netherlands BritNed
+        unique_id: national_grid_netherlands_britned
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set rows = state_attr('sensor.national_grid_interconnector_raw', 'data') or [] %}
+          {% set matches = rows | selectattr('interconnectorName', 'eq', 'Netherlands(BritNed)') | sort(attribute='startTime') | list %}
+          {{ matches[-1].generation | float(0) | round(0) if matches else 'unknown' }}
+
+      - name: National Grid Belgium Nemo
+        unique_id: national_grid_belgium_nemo
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set rows = state_attr('sensor.national_grid_interconnector_raw', 'data') or [] %}
+          {% set matches = rows | selectattr('interconnectorName', 'eq', 'Belgium (Nemolink)') | sort(attribute='startTime') | list %}
+          {{ matches[-1].generation | float(0) | round(0) if matches else 'unknown' }}
+
+      - name: National Grid North Sea Link
+        unique_id: national_grid_north_sea_link
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set rows = state_attr('sensor.national_grid_interconnector_raw', 'data') or [] %}
+          {% set matches = rows | selectattr('interconnectorName', 'eq', 'North Sea Link (INTNSL)') | sort(attribute='startTime') | list %}
+          {{ matches[-1].generation | float(0) | round(0) if matches else 'unknown' }}
+
+      - name: National Grid Denmark Viking Link
+        unique_id: national_grid_denmark_viking_link
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set rows = state_attr('sensor.national_grid_interconnector_raw', 'data') or [] %}
+          {% set matches = rows | selectattr('interconnectorName', 'eq', 'Denmark (Viking link)') | sort(attribute='startTime') | list %}
+          {{ matches[-1].generation | float(0) | round(0) if matches else 'unknown' }}
+
+      # ===============================================
+      # TOTAL INTERCONNECTOR IMPORTS
+      # ===============================================
+      - name: National Grid Interconnector Imports
+        unique_id: national_grid_interconnector_imports
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set entities = [
+            'sensor.national_grid_eleclink',
+            'sensor.national_grid_ireland_east_west',
+            'sensor.national_grid_france_ifa',
+            'sensor.national_grid_ireland_greenlink',
+            'sensor.national_grid_france_ifa2',
+            'sensor.national_grid_northern_ireland_moyle',
+            'sensor.national_grid_netherlands_britned',
+            'sensor.national_grid_belgium_nemo',
+            'sensor.national_grid_north_sea_link',
+            'sensor.national_grid_denmark_viking_link'
+          ] %}
+          {% set ns = namespace(total=0) %}
+          {% for entity in entities %}
+            {% set value = states(entity) | float(0) %}
+            {% if value > 0 %}
+              {% set ns.total = ns.total + value %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.total | round(0) }}
+
+      # ===============================================
+      # TOTAL INTERCONNECTOR EXPORTS
+      # ===============================================
+      - name: National Grid Interconnector Exports
+        unique_id: national_grid_interconnector_exports
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set entities = [
+            'sensor.national_grid_eleclink',
+            'sensor.national_grid_ireland_east_west',
+            'sensor.national_grid_france_ifa',
+            'sensor.national_grid_ireland_greenlink',
+            'sensor.national_grid_france_ifa2',
+            'sensor.national_grid_northern_ireland_moyle',
+            'sensor.national_grid_netherlands_britned',
+            'sensor.national_grid_belgium_nemo',
+            'sensor.national_grid_north_sea_link',
+            'sensor.national_grid_denmark_viking_link'
+          ] %}
+          {% set ns = namespace(total=0) %}
+          {% for entity in entities %}
+            {% set value = states(entity) | float(0) %}
+            {% if value < 0 %}
+              {% set ns.total = ns.total + (value | abs) %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.total | round(0) }}
+
+      # ===============================================
+      # NET INTERCONNECTOR FLOW
+      # ===============================================
+      - name: National Grid Interconnector Net Flow
+        unique_id: national_grid_interconnector_net_flow
+        unit_of_measurement: "MW"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set entities = [
+            'sensor.national_grid_eleclink',
+            'sensor.national_grid_ireland_east_west',
+            'sensor.national_grid_france_ifa',
+            'sensor.national_grid_ireland_greenlink',
+            'sensor.national_grid_france_ifa2',
+            'sensor.national_grid_northern_ireland_moyle',
+            'sensor.national_grid_netherlands_britned',
+            'sensor.national_grid_belgium_nemo',
+            'sensor.national_grid_north_sea_link',
+            'sensor.national_grid_denmark_viking_link'
+          ] %}
+          {{ expand(entities) | map(attribute='state') | map('float', 0) | sum | round(0) }}
