@@ -55,6 +55,12 @@ The integration does not require any configuration options or API credentials. I
 5. Go to **Settings → Devices & services → Add integration**.
 6. Search for **UK Electricity Grid** and add it.
 
+## Legacy YAML package
+
+The `packages/national_grid.yaml` file is the original standalone Home Assistant YAML-package implementation. It is retained in this repository for reference and for existing users who may still rely on it, but it is **not** the current recommended installation method.
+
+For new installations, use the **UK Electricity Grid** custom integration described above. Do not load the YAML package and the custom integration at the same time: both implementations may create overlapping or conflicting entities.
+
 ## Updating
 
 When an update is available, update the integration through HACS and restart Home Assistant when prompted.
