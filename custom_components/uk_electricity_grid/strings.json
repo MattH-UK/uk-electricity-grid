@@ -1,0 +1,14 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "UK Electricity Grid",
+        "description": "Connect to public Great Britain electricity data from NESO and Elexon."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Only one UK Electricity Grid instance can be configured."
+    }
+  },
+  "entity": {}
+}
