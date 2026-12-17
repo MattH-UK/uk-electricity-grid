@@ -1,7 +1,6 @@
 """Sensor platform for UK Electricity Grid."""
 
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Callable, Any
 
 from homeassistant.components.sensor import (
@@ -13,8 +12,6 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE, UnitOfPower
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_platform
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
