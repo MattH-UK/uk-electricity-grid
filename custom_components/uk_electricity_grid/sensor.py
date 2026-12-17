@@ -12,6 +12,7 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE, UnitOfPower
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
@@ -34,6 +35,48 @@ def _timestamp(data: dict[str, Any], key: str):
 
 
 SENSORS: list[GridSensorDescription] = [
+    GridSensorDescription(
+        key="status_carbon_intensity",
+        name="Carbon Intensity Source Status",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:cloud-check",
+        value_fn=lambda d: d.get("source_status", {}).get("carbon_intensity", "unknown"),
+    ),
+    GridSensorDescription(
+        key="status_generation_mix",
+        name="Generation Mix Source Status",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:cloud-check",
+        value_fn=lambda d: d.get("source_status", {}).get("generation_mix", "unknown"),
+    ),
+    GridSensorDescription(
+        key="status_fuel_output",
+        name="Fuel Output Source Status",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:cloud-check",
+        value_fn=lambda d: d.get("source_status", {}).get("fuel_output", "unknown"),
+    ),
+    GridSensorDescription(
+        key="status_demand",
+        name="National Demand Source Status",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:cloud-check",
+        value_fn=lambda d: d.get("source_status", {}).get("demand", "unknown"),
+    ),
+    GridSensorDescription(
+        key="status_wholesale_price",
+        name="Wholesale Price Source Status",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:cloud-check",
+        value_fn=lambda d: d.get("source_status", {}).get("wholesale_price", "unknown"),
+    ),
+    GridSensorDescription(
+        key="status_interconnectors",
+        name="Interconnector Source Status",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:cloud-check",
+        value_fn=lambda d: d.get("source_status", {}).get("interconnectors", "unknown"),
+    ),
     GridSensorDescription(
         key="carbon_intensity",
         name="Carbon Intensity",
