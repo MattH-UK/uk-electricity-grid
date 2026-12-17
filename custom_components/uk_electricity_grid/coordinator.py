@@ -44,6 +44,15 @@ def _utc_string(value: datetime) -> str:
     return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _rows(response) -> list[dict]:
+    """Extract rows from either a bare-list or metadata-wrapped API response."""
+    if isinstance(response, list):
+        return response
+    if isinstance(response, dict) and isinstance(response.get("data"), list):
+        return response["data"]
+    return []
+
+
 class UkElectricityGridCoordinator(DataUpdateCoordinator[dict]):
     """Fetch and normalize data from NESO and Elexon."""
 
@@ -96,7 +105,7 @@ class UkElectricityGridCoordinator(DataUpdateCoordinator[dict]):
             mix_rows = generation.get("generationmix", [])
             mix = {row["fuel"].lower(): float(row["perc"]) for row in mix_rows}
 
-            fuel_rows = results["fuel_output"]
+            fuel_rows = _rows(results["fuel_output"])
             fuel_output = {
                 label: float(next(
                     (row.get("currentUsage", 0) for row in fuel_rows if row.get("fuelType") == fuel_code),
@@ -105,24 +114,17 @@ class UkElectricityGridCoordinator(DataUpdateCoordinator[dict]):
                 for label, fuel_code in FUEL_TYPES.items()
             }
 
-            demand_response = results["demand"]
-            # The summary endpoint may return either a bare list or a
-            # metadata wrapper containing the rows under "data".
-            demand_rows = (
-                demand_response.get("data", [])
-                if isinstance(demand_response, dict)
-                else demand_response
-            )
+            demand_rows = _rows(results["demand"])
             demand = (
                 float(demand_rows[-1]["demand"])
                 if demand_rows and demand_rows[-1].get("demand") is not None
                 else None
             )
 
-            price_rows = results["price"].get("data", [])
+            price_rows = _rows(results["price"])
             latest_price = price_rows[-1] if price_rows else {}
 
-            interconnector_rows = results["interconnectors"].get("data", [])
+            interconnector_rows = _rows(results["interconnectors"])
             latest_by_name = {}
             for row in sorted(interconnector_rows, key=lambda item: item.get("startTime", "")):
                 latest_by_name[row.get("interconnectorName")] = row
