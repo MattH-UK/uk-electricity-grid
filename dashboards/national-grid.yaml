@@ -1,0 +1,411 @@
+# Example Home Assistant dashboard view for the UK Electricity Grid integration.
+# Copy this view into a dashboard in Home Assistant and adjust entity IDs if needed.
+
+type: sections
+title: National Grid
+path: national-grid
+icon: mdi:transmission-tower
+max_columns: 3
+sections:
+  - type: grid
+    column_span: 3
+    cards:
+      - type: markdown
+        content: |
+          # 🇬🇧 UK Electricity Grid
+        grid_options:
+          columns: full
+
+  - type: grid
+    cards:
+      - type: heading
+        heading: Generation Mix
+        heading_style: title
+        icon: mdi:chart-donut
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: Electricity Supply Mix
+          show_states: false
+        chart_type: donut
+        series:
+          - entity: sensor.generation_mix_wind
+            name: Wind
+            color: '#FF9800'
+          - entity: sensor.generation_mix_gas
+            name: Gas
+            color: '#42A5F5'
+          - entity: sensor.generation_mix_nuclear
+            name: Nuclear
+            color: '#EF5350'
+          - entity: sensor.generation_mix_biomass
+            name: Biomass
+            color: '#AB47BC'
+          - entity: sensor.generation_mix_hydro
+            name: Hydro
+            color: '#FDD835'
+          - entity: sensor.generation_mix_solar
+            name: Solar
+            color: '#2ECC71'
+          - entity: sensor.generation_mix_coal
+            name: Coal
+            color: '#78909C'
+          - entity: sensor.generation_mix_other
+            name: Other
+            color: '#546E7A'
+          - entity: sensor.generation_mix_imports
+            name: Imports
+            color: '#26A69A'
+        apex_config:
+          chart:
+            height: 360
+          legend:
+            show: true
+            position: right
+            fontSize: 12px
+            itemMargin:
+              vertical: 6
+          dataLabels:
+            enabled: true
+            formatter: |
+              EVAL:function(value) {
+                return value >= 3 ? value.toFixed(1) + '%' : '';
+              }
+          plotOptions:
+            pie:
+              customScale: 0.82
+              donut:
+                size: 65%
+                labels:
+                  show: true
+                  total:
+                    show: true
+                    label: Supply Mix
+                    formatter: |
+                      EVAL:function() {
+                        return '100%';
+                      }
+          tooltip:
+            'true':
+              formatter: |
+                EVAL:function(value) {
+                  return value.toFixed(1) + '%';
+                }
+
+  - type: grid
+    cards:
+      - type: heading
+        heading: Generation Output
+        heading_style: title
+        icon: mdi:lightning-bolt
+      - type: entities
+        show_header_toggle: false
+        entities:
+          - entity: sensor.generation_output_wind
+            name: Wind
+            icon: mdi:wind-power
+          - entity: sensor.generation_output_ccgt
+            name: Gas (CCGT)
+            icon: mdi:gas-burner
+          - entity: sensor.generation_output_nuclear
+            name: Nuclear
+            icon: mdi:nuke
+          - entity: sensor.generation_output_biomass
+            name: Biomass
+            icon: mdi:bio
+          - entity: sensor.generation_output_hydro
+            name: Hydro
+            icon: mdi:hydro-power
+          - entity: sensor.generation_output_other
+            name: Other
+            icon: mdi:comment-question
+          - entity: sensor.generation_output_ocgt
+            name: OCGT
+            icon: mdi:fire
+          - entity: sensor.generation_output_oil
+            name: Oil
+            icon: mdi:oil
+          - entity: sensor.generation_output_pumped_storage
+            name: Pumped Storage
+            icon: mdi:hydro-power
+          - entity: sensor.generation_output_coal
+            name: Coal
+            icon: mdi:bottle-tonic-skull
+
+  - type: grid
+    cards:
+      - type: heading
+        heading: Grid Conditions
+        heading_style: title
+        icon: mdi:leaf
+      - type: markdown
+        content: |
+          ## Carbon Intensity
+
+          # {{ states('sensor.carbon_intensity') }} gCO₂/kWh
+
+          {% set rating = states('sensor.carbon_intensity_rating') | lower %}
+          {% set colours = {
+            'very low': '#00c853',
+            'low': '#8bc34a',
+            'moderate': '#ffc107',
+            'high': '#ff9800',
+            'very high': '#f44336'
+          } %}
+          {% set colour = colours.get(rating, '#9e9e9e') %}
+
+          **Rating:** <font color="{{ colour }}">{{ rating | title }}</font>
+
+          Forecast: {{ states('sensor.carbon_intensity') }} gCO₂/kWh
+
+          Actual: {{ states('sensor.carbon_intensity_actual') }} gCO₂/kWh
+
+          ---
+
+          ## £{{ states('sensor.wholesale_price') }}
+
+          **Wholesale Electricity Price**
+
+          APX Market Index · £/MWh
+
+  - type: grid
+    column_span: 3
+    cards:
+      - type: heading
+        heading: Grid Overview & Interconnector Flows
+        heading_style: title
+        icon: mdi:transmission-tower
+      - type: tile
+        entity: sensor.national_demand_gw
+        name: National Demand
+        icon: mdi:home-lightning-bolt
+        color: amber
+      - type: tile
+        entity: sensor.total_generation_gw
+        name: Total Generation
+        icon: mdi:lightning-bolt
+        color: green
+      - type: tile
+        entity: sensor.interconnector_net_flow
+        name: Net Imports
+        icon: mdi:transmission-tower-import
+        color: blue
+      - type: tile
+        entity: sensor.interconnector_imports
+        name: Total Imports
+        icon: mdi:transmission-tower-import
+        color: green
+      - type: tile
+        entity: sensor.interconnector_exports
+        name: Total Exports
+        icon: mdi:transmission-tower-export
+        color: deep-orange
+      - type: tile
+        entity: sensor.renewable_generation
+        name: Renewable Generation
+        icon: mdi:leaf
+        color: green
+      - type: heading
+        heading: Individual Interconnector Flows
+        heading_style: subtitle
+        icon: mdi:transmission-tower
+      - type: grid
+        columns: 5
+        square: false
+        grid_options:
+          columns: full
+        cards:
+          - type: tile
+            entity: sensor.interconnector_eleclink
+            name: Eleclink
+            icon: mdi:transmission-tower
+            card_mod:
+              style: |
+                ha-card {
+                  background: {% set v = states(config.entity) | float(0) %}
+                    {% if v < 0 %} rgba(46, 204, 113, 0.22)
+                    {% elif v > 0 %} rgba(231, 76, 60, 0.22)
+                    {% else %} rgba(128, 128, 128, 0.15) {% endif %} !important;
+                }
+          - type: tile
+            entity: sensor.interconnector_france_ifa
+            name: France IFA
+            icon: mdi:transmission-tower
+            card_mod:
+              style: |
+                ha-card {
+                  background: {% set v = states(config.entity) | float(0) %}
+                    {% if v < 0 %} rgba(46, 204, 113, 0.22)
+                    {% elif v > 0 %} rgba(231, 76, 60, 0.22)
+                    {% else %} rgba(128, 128, 128, 0.15) {% endif %} !important;
+                }
+          - type: tile
+            entity: sensor.interconnector_france_ifa2
+            name: France IFA2
+            icon: mdi:transmission-tower
+            card_mod:
+              style: |
+                ha-card {
+                  background: {% set v = states(config.entity) | float(0) %}
+                    {% if v < 0 %} rgba(46, 204, 113, 0.22)
+                    {% elif v > 0 %} rgba(231, 76, 60, 0.22)
+                    {% else %} rgba(128, 128, 128, 0.15) {% endif %} !important;
+                }
+          - type: tile
+            entity: sensor.interconnector_ireland_east_west
+            name: Ireland East West
+            icon: mdi:transmission-tower
+            card_mod:
+              style: |
+                ha-card {
+                  background: {% set v = states(config.entity) | float(0) %}
+                    {% if v < 0 %} rgba(46, 204, 113, 0.22)
+                    {% elif v > 0 %} rgba(231, 76, 60, 0.22)
+                    {% else %} rgba(128, 128, 128, 0.15) {% endif %} !important;
+                }
+          - type: tile
+            entity: sensor.interconnector_greenlink
+            name: Greenlink
+            icon: mdi:transmission-tower
+            card_mod:
+              style: |
+                ha-card {
+                  background: {% set v = states(config.entity) | float(0) %}
+                    {% if v < 0 %} rgba(46, 204, 113, 0.22)
+                    {% elif v > 0 %} rgba(231, 76, 60, 0.22)
+                    {% else %} rgba(128, 128, 128, 0.15) {% endif %} !important;
+                }
+          - type: tile
+            entity: sensor.interconnector_moyle
+            name: Moyle
+            icon: mdi:transmission-tower
+            card_mod:
+              style: |
+                ha-card {
+                  background: {% set v = states(config.entity) | float(0) %}
+                    {% if v < 0 %} rgba(46, 204, 113, 0.22)
+                    {% elif v > 0 %} rgba(231, 76, 60, 0.22)
+                    {% else %} rgba(128, 128, 128, 0.15) {% endif %} !important;
+                }
+          - type: tile
+            entity: sensor.interconnector_britned
+            name: BritNed
+            icon: mdi:transmission-tower
+            card_mod:
+              style: |
+                ha-card {
+                  background: {% set v = states(config.entity) | float(0) %}
+                    {% if v < 0 %} rgba(46, 204, 113, 0.22)
+                    {% elif v > 0 %} rgba(231, 76, 60, 0.22)
+                    {% else %} rgba(128, 128, 128, 0.15) {% endif %} !important;
+                }
+          - type: tile
+            entity: sensor.interconnector_nemo
+            name: Nemo
+            icon: mdi:transmission-tower
+            card_mod:
+              style: |
+                ha-card {
+                  background: {% set v = states(config.entity) | float(0) %}
+                    {% if v < 0 %} rgba(46, 204, 113, 0.22)
+                    {% elif v > 0 %} rgba(231, 76, 60, 0.22)
+                    {% else %} rgba(128, 128, 128, 0.15) {% endif %} !important;
+                }
+          - type: tile
+            entity: sensor.interconnector_north_sea_link
+            name: North Sea Link
+            icon: mdi:transmission-tower
+            card_mod:
+              style: |
+                ha-card {
+                  background: {% set v = states(config.entity) | float(0) %}
+                    {% if v < 0 %} rgba(46, 204, 113, 0.22)
+                    {% elif v > 0 %} rgba(231, 76, 60, 0.22)
+                    {% else %} rgba(128, 128, 128, 0.15) {% endif %} !important;
+                }
+          - type: tile
+            entity: sensor.interconnector_viking_link
+            name: Viking Link
+            icon: mdi:transmission-tower
+            card_mod:
+              style: |
+                ha-card {
+                  background: {% set v = states(config.entity) | float(0) %}
+                    {% if v < 0 %} rgba(46, 204, 113, 0.22)
+                    {% elif v > 0 %} rgba(231, 76, 60, 0.22)
+                    {% else %} rgba(128, 128, 128, 0.15) {% endif %} !important;
+                }
+
+  - type: grid
+    column_span: 3
+    cards:
+      - type: heading
+        heading: Data Sources & Freshness
+        heading_style: title
+        icon: mdi:database-clock
+      - type: grid
+        columns: 3
+        square: false
+        grid_options:
+          columns: full
+        cards:
+          - type: entities
+            title: NESO Carbon Intensity
+            show_header_toggle: false
+            entities:
+              - entity: sensor.carbon_intensity_source_status
+                name: Source Status
+              - entity: sensor.carbon_intensity_data_freshness
+                name: Data Freshness
+              - entity: sensor.carbon_intensity_last_successful_update
+                name: Last Successful Update
+          - type: entities
+            title: NESO Generation Mix
+            show_header_toggle: false
+            entities:
+              - entity: sensor.generation_mix_source_status
+                name: Source Status
+              - entity: sensor.generation_mix_data_freshness
+                name: Data Freshness
+              - entity: sensor.generation_mix_last_successful_update
+                name: Last Successful Update
+          - type: entities
+            title: Elexon Fuel Output
+            show_header_toggle: false
+            entities:
+              - entity: sensor.fuel_output_source_status
+                name: Source Status
+              - entity: sensor.fuel_output_data_freshness
+                name: Data Freshness
+              - entity: sensor.fuel_output_last_successful_update
+                name: Last Successful Update
+          - type: entities
+            title: Elexon National Demand
+            show_header_toggle: false
+            entities:
+              - entity: sensor.national_demand_source_status
+                name: Source Status
+              - entity: sensor.national_demand_data_freshness
+                name: Data Freshness
+              - entity: sensor.national_demand_last_successful_update
+                name: Last Successful Update
+          - type: entities
+            title: Elexon Wholesale Price
+            show_header_toggle: false
+            entities:
+              - entity: sensor.wholesale_price_source_status
+                name: Source Status
+              - entity: sensor.wholesale_price_data_freshness
+                name: Data Freshness
+              - entity: sensor.wholesale_price_last_successful_update
+                name: Last Successful Update
+          - type: entities
+            title: Elexon Interconnectors
+            show_header_toggle: false
+            entities:
+              - entity: sensor.interconnector_source_status
+                name: Source Status
+              - entity: sensor.interconnector_data_freshness
+                name: Data Freshness
+              - entity: sensor.interconnector_last_successful_update
+                name: Last Successful Update
