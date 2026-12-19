@@ -81,6 +81,12 @@ sections:
                 EVAL:function(value) {
                   return value.toFixed(1) + '%';
                 }
+        card_mod:
+          style: |
+            ha-card {
+              min-height: 500px;
+              box-sizing: border-box;
+            }
 
   - type: grid
     cards:
