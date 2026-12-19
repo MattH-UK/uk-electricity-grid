@@ -8,15 +8,6 @@ icon: mdi:transmission-tower
 max_columns: 3
 sections:
   - type: grid
-    column_span: 3
-    cards:
-      - type: markdown
-        content: |
-          # 🇬🇧 UK Electricity Grid
-        grid_options:
-          columns: full
-
-  - type: grid
     cards:
       - type: heading
         heading: Generation Mix
@@ -47,9 +38,6 @@ sections:
           - entity: sensor.generation_mix_solar
             name: Solar
             color: '#2ECC71'
-          - entity: sensor.generation_mix_coal
-            name: Coal
-            color: '#78909C'
           - entity: sensor.generation_mix_other
             name: Other
             color: '#546E7A'
@@ -58,13 +46,15 @@ sections:
             color: '#26A69A'
         apex_config:
           chart:
-            height: 360
+            height: 420
           legend:
             show: true
-            position: right
-            fontSize: 12px
+            position: bottom
+            horizontalAlign: center
+            fontSize: 14px
             itemMargin:
-              vertical: 6
+              horizontal: 12
+              vertical: 8
           dataLabels:
             enabled: true
             formatter: |
@@ -73,7 +63,7 @@ sections:
               }
           plotOptions:
             pie:
-              customScale: 0.82
+              customScale: 0.78
               donut:
                 size: 65%
                 labels:
@@ -128,9 +118,6 @@ sections:
           - entity: sensor.generation_output_pumped_storage
             name: Pumped Storage
             icon: mdi:hydro-power
-          - entity: sensor.generation_output_coal
-            name: Coal
-            icon: mdi:bottle-tonic-skull
 
   - type: grid
     cards:
@@ -139,6 +126,12 @@ sections:
         heading_style: title
         icon: mdi:leaf
       - type: markdown
+        card_mod:
+          style: |
+            ha-card {
+              min-height: 500px;
+              box-sizing: border-box;
+            }
         content: |
           ## Carbon Intensity
 
@@ -339,73 +332,75 @@ sections:
   - type: grid
     column_span: 3
     cards:
-      - type: heading
-        heading: Data Sources & Freshness
-        heading_style: title
-        icon: mdi:database-clock
-      - type: grid
-        columns: 3
-        square: false
+      - type: custom:expander-card
+        title: Data Sources & Freshness
+        expanded: false
         grid_options:
           columns: full
         cards:
-          - type: entities
-            title: NESO Carbon Intensity
-            show_header_toggle: false
-            entities:
-              - entity: sensor.carbon_intensity_source_status
-                name: Source Status
-              - entity: sensor.carbon_intensity_data_freshness
-                name: Data Freshness
-              - entity: sensor.carbon_intensity_last_successful_update
-                name: Last Successful Update
-          - type: entities
-            title: NESO Generation Mix
-            show_header_toggle: false
-            entities:
-              - entity: sensor.generation_mix_source_status
-                name: Source Status
-              - entity: sensor.generation_mix_data_freshness
-                name: Data Freshness
-              - entity: sensor.generation_mix_last_successful_update
-                name: Last Successful Update
-          - type: entities
-            title: Elexon Fuel Output
-            show_header_toggle: false
-            entities:
-              - entity: sensor.fuel_output_source_status
-                name: Source Status
-              - entity: sensor.fuel_output_data_freshness
-                name: Data Freshness
-              - entity: sensor.fuel_output_last_successful_update
-                name: Last Successful Update
-          - type: entities
-            title: Elexon National Demand
-            show_header_toggle: false
-            entities:
-              - entity: sensor.national_demand_source_status
-                name: Source Status
-              - entity: sensor.national_demand_data_freshness
-                name: Data Freshness
-              - entity: sensor.national_demand_last_successful_update
-                name: Last Successful Update
-          - type: entities
-            title: Elexon Wholesale Price
-            show_header_toggle: false
-            entities:
-              - entity: sensor.wholesale_price_source_status
-                name: Source Status
-              - entity: sensor.wholesale_price_data_freshness
-                name: Data Freshness
-              - entity: sensor.wholesale_price_last_successful_update
-                name: Last Successful Update
-          - type: entities
-            title: Elexon Interconnectors
-            show_header_toggle: false
-            entities:
-              - entity: sensor.interconnector_source_status
-                name: Source Status
-              - entity: sensor.interconnector_data_freshness
-                name: Data Freshness
-              - entity: sensor.interconnector_last_successful_update
-                name: Last Successful Update
+          - type: grid
+            columns: 3
+            square: false
+            grid_options:
+              columns: full
+            cards:
+              - type: entities
+                title: NESO Carbon Intensity
+                show_header_toggle: false
+                entities:
+                  - entity: sensor.carbon_intensity_source_status
+                    name: Source Status
+                  - entity: sensor.carbon_intensity_data_freshness
+                    name: Data Freshness
+                  - entity: sensor.carbon_intensity_last_successful_update
+                    name: Last Successful Update
+              - type: entities
+                title: NESO Generation Mix
+                show_header_toggle: false
+                entities:
+                  - entity: sensor.generation_mix_source_status
+                    name: Source Status
+                  - entity: sensor.generation_mix_data_freshness
+                    name: Data Freshness
+                  - entity: sensor.generation_mix_last_successful_update
+                    name: Last Successful Update
+              - type: entities
+                title: Elexon Fuel Output
+                show_header_toggle: false
+                entities:
+                  - entity: sensor.fuel_output_source_status
+                    name: Source Status
+                  - entity: sensor.fuel_output_data_freshness
+                    name: Data Freshness
+                  - entity: sensor.fuel_output_last_successful_update
+                    name: Last Successful Update
+              - type: entities
+                title: Elexon National Demand
+                show_header_toggle: false
+                entities:
+                  - entity: sensor.national_demand_source_status
+                    name: Source Status
+                  - entity: sensor.national_demand_data_freshness
+                    name: Data Freshness
+                  - entity: sensor.national_demand_last_successful_update
+                    name: Last Successful Update
+              - type: entities
+                title: Elexon Wholesale Price
+                show_header_toggle: false
+                entities:
+                  - entity: sensor.wholesale_price_source_status
+                    name: Source Status
+                  - entity: sensor.wholesale_price_data_freshness
+                    name: Data Freshness
+                  - entity: sensor.wholesale_price_last_successful_update
+                    name: Last Successful Update
+              - type: entities
+                title: Elexon Interconnectors
+                show_header_toggle: false
+                entities:
+                  - entity: sensor.interconnector_source_status
+                    name: Source Status
+                  - entity: sensor.interconnector_data_freshness
+                    name: Data Freshness
+                  - entity: sensor.interconnector_last_successful_update
+                    name: Last Successful Update
